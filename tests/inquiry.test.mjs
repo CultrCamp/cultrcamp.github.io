@@ -5,6 +5,7 @@ import { ENDPOINT, makeInquiry, validateInquiry, inquirySummary, sendInquiry } f
 const values = () => ({ service: 'ai-agents', project: ' Example project ', email: ' requester@example.com ', message: ' Review support inquiries. ', systems: 'HTTP API', budget: 'undecided', timeline: 'flexible', privacyConsent: 'on' });
 const payload = () => makeInquiry(values());
 const receipt = 'receipt-example';
+const turnstileToken = 'test-only-turnstile-token';
 
 test('normalizes form data, limits text and rejects unsupported selections', () => {
   const inquiry = makeInquiry({ ...values(), service: '__proto__', budget: 'invented', timeline: 'unknown', systems: 'x'.repeat(600) });
@@ -34,7 +35,7 @@ test('summary uses readable service labels without converting user text to marku
 
 test('sends a JSON POST only to the configured endpoint and requires a receipt', async () => {
   let captured;
-  const result = await sendInquiry(payload(), 'request-example', { fetchImpl: async (url, options) => {
+  const result = await sendInquiry(payload(), 'request-example', { turnstileToken, fetchImpl: async (url, options) => {
     captured = { url, options };
     return new Response(JSON.stringify({ accepted: true, requestId: receipt }), { status: 201 });
   } });
@@ -42,47 +43,75 @@ test('sends a JSON POST only to the configured endpoint and requires a receipt',
   assert.equal(captured.options.method, 'POST');
   assert.equal(captured.options.credentials, 'omit');
   assert.equal(captured.options.headers['Content-Type'], 'application/json');
-  assert.deepEqual(JSON.parse(captured.options.body), { ...payload(), requestId: 'request-example' });
+  assert.deepEqual(JSON.parse(captured.options.body), { ...payload(), requestId: 'request-example', 'cf-turnstile-response': turnstileToken });
   assert.deepEqual(result, { requestId: receipt });
 });
 
 test('validation failure never makes a network request', async () => {
   let calls = 0;
-  await assert.rejects(sendInquiry({ ...payload(), privacyConsent: false }, 'request-example', { fetchImpl: async () => { calls++; } }));
+  await assert.rejects(sendInquiry({ ...payload(), privacyConsent: false }, 'request-example', { turnstileToken, fetchImpl: async () => { calls++; } }));
   assert.equal(calls, 0);
 });
 
 test('HTTP errors never show a successful receipt', async () => {
   for (const status of [400, 422, 429, 500, 503]) {
-    await assert.rejects(sendInquiry(payload(), 'request-example', { fetchImpl: async () => new Response('{}', { status }) }), status === 429 ? /요청이 많아/ : /접수하지 못했습니다/);
+    await assert.rejects(sendInquiry(payload(), 'request-example', { turnstileToken, fetchImpl: async () => new Response('{}', { status }) }), status === 429 ? /요청이 많아/ : /접수하지 못했습니다/);
   }
 });
 
 test('unexpected successful HTTP bodies do not imply acceptance', async () => {
   for (const body of ['', '<html>Not accepted</html>', '{}', '{"accepted":false}', '{"accepted":true}', '{"accepted":true,"requestId":""}']) {
-    await assert.rejects(sendInquiry(payload(), 'request-example', { fetchImpl: async () => new Response(body, { status: 200 }) }), /접수 결과를 확인하지 못했습니다/);
+    await assert.rejects(sendInquiry(payload(), 'request-example', { turnstileToken, fetchImpl: async () => new Response(body, { status: 200 }) }), /접수 결과를 확인하지 못했습니다/);
   }
 });
 
 test('network failure produces a recoverable message', async () => {
-  await assert.rejects(sendInquiry(payload(), 'request-example', { fetchImpl: async () => { throw new TypeError('Failed to fetch'); } }), /입력 내용은 유지됩니다/);
+  await assert.rejects(sendInquiry(payload(), 'request-example', { turnstileToken, fetchImpl: async () => { throw new TypeError('Failed to fetch'); } }), /입력 내용은 유지됩니다/);
 });
 
 test('timeout aborts a pending request without reporting acceptance', async () => {
-  await assert.rejects(sendInquiry(payload(), 'request-example', { timeoutMs: 5, fetchImpl: async (_, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true })) }), /접수 결과를 확인하지 못했습니다/);
+  await assert.rejects(sendInquiry(payload(), 'request-example', { timeoutMs: 5, turnstileToken, fetchImpl: async (_, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true })) }), /접수 결과를 확인하지 못했습니다/);
 });
 
 test('retries reuse the caller-provided ID and never mutate the inquiry', async () => {
   const inquiry = payload();
   const before = JSON.stringify(inquiry);
   const requestIds = [];
+  const tokens = [];
   const fakeFetch = async (_, options) => {
-    requestIds.push(JSON.parse(options.body).requestId);
+    const body = JSON.parse(options.body);
+    requestIds.push(body.requestId);
+    tokens.push(body['cf-turnstile-response']);
     if (requestIds.length === 1) throw new TypeError('Temporary network failure');
     return new Response(JSON.stringify({ accepted: true, requestId: receipt }));
   };
-  await assert.rejects(sendInquiry(inquiry, 'same-request', { fetchImpl: fakeFetch }));
-  await sendInquiry(inquiry, 'same-request', { fetchImpl: fakeFetch });
+  await assert.rejects(sendInquiry(inquiry, 'same-request', { turnstileToken: 'first-test-token', fetchImpl: fakeFetch }));
+  await sendInquiry(inquiry, 'same-request', { turnstileToken: 'fresh-test-token', fetchImpl: fakeFetch });
   assert.deepEqual(requestIds, ['same-request', 'same-request']);
+  assert.deepEqual(tokens, ['first-test-token', 'fresh-test-token']);
   assert.equal(JSON.stringify(inquiry), before);
+});
+
+test('missing, blank, invalid or oversized Turnstile tokens never reach the API', async () => {
+  let calls = 0;
+  for (const token of [undefined, null, '', '  ', 123, 'x'.repeat(2049)]) {
+    await assert.rejects(sendInquiry(payload(), 'request-example', {
+      turnstileToken: token,
+      fetchImpl: async () => { calls++; },
+    }), /자동 입력 방지 확인/);
+  }
+  assert.equal(calls, 0);
+});
+
+test('server-side Turnstile rejection is reported as a verification failure', async () => {
+  await assert.rejects(sendInquiry(payload(), 'request-example', {
+    turnstileToken,
+    fetchImpl: async () => new Response('{}', { status: 403 }),
+  }), /자동 입력 방지 확인을 통과하지 못했습니다/);
+});
+
+test('tokens never enter normalized form data or the copy/download summary', () => {
+  const withToken = { ...values(), 'cf-turnstile-response': turnstileToken };
+  assert.equal(Object.hasOwn(makeInquiry(withToken), 'cf-turnstile-response'), false);
+  assert.doesNotMatch(inquirySummary({ ...payload(), 'cf-turnstile-response': turnstileToken }), /test-only-turnstile-token|cf-turnstile-response/);
 });

@@ -1,4 +1,5 @@
 import { SERVICE_LABELS, makeInquiry, validateInquiry, inquirySummary, sendInquiry } from './inquiry.mjs';
+import { createTurnstile } from './turnstile.mjs';
 
 const menuButton = document.querySelector('.menu-toggle');
 const navigation = document.querySelector('#site-nav');
@@ -23,10 +24,23 @@ if (form) {
   const sendButton = document.querySelector('#send-inquiry');
   const editButton = document.querySelector('#edit-inquiry');
   const complete = document.querySelector('#inquiry-complete');
+  const verificationStatus = document.querySelector('#turnstile-status');
+  const retryVerification = document.querySelector('#retry-turnstile');
   let inquiry;
   let requestId;
   let previousPayload;
   let sending = false;
+  let verificationReady = false;
+  const verification = createTurnstile({
+    container: document.querySelector('#turnstile-widget'),
+    onChange: ({ ready, message, retry }) => {
+      verificationReady = ready;
+      verificationStatus.textContent = message;
+      retryVerification.hidden = !retry;
+      retryVerification.disabled = sending;
+      sendButton.disabled = sending || !ready;
+    },
+  });
   fields.disabled = false;
   const requestedService = new URLSearchParams(location.search).get('service');
   if (Object.hasOwn(SERVICE_LABELS, requestedService)) form.elements.service.value = requestedService;
@@ -47,9 +61,11 @@ if (form) {
     review.hidden = false;
     announce('아직 전송되지 않았습니다. 내용을 확인하신 뒤 상담 요청을 보내 주세요.');
     document.querySelector('#review-title').focus();
+    void verification.start();
   });
   editButton.addEventListener('click', () => {
     if (sending) return;
+    verification.stop();
     review.hidden = true;
     form.hidden = false;
     announce('입력하신 내용을 수정할 수 있습니다.');
@@ -57,6 +73,11 @@ if (form) {
   });
   sendButton.addEventListener('click', async () => {
     if (sending || !inquiry) return;
+    const turnstileToken = verification.takeToken();
+    if (!turnstileToken) {
+      announce('자동 입력 방지 확인을 완료한 뒤 전송해 주세요.');
+      return;
+    }
     sending = true;
     sendButton.disabled = true;
     editButton.disabled = true;
@@ -64,7 +85,8 @@ if (form) {
     sendButton.textContent = '접수 중…';
     announce('상담 요청을 보내고 있습니다.');
     try {
-      const receipt = await sendInquiry(inquiry, requestId);
+      const receipt = await sendInquiry(inquiry, requestId, { turnstileToken });
+      verification.stop();
       review.hidden = true;
       complete.hidden = false;
       document.querySelector('#receipt-id').textContent = receipt.requestId;
@@ -79,11 +101,16 @@ if (form) {
       announce(error.message);
     } finally {
       sending = false;
-      sendButton.disabled = false;
+      if (inquiry) verification.reset();
+      sendButton.disabled = !verificationReady;
       editButton.disabled = false;
+      retryVerification.disabled = false;
       review.removeAttribute('aria-busy');
       sendButton.textContent = '상담 요청 보내기 →';
     }
+  });
+  retryVerification.addEventListener('click', () => {
+    if (!sending) verification.reset();
   });
   document.querySelector('#copy-inquiry').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(inquirySummary(inquiry)); announce('상담 내용을 복사했습니다.'); }

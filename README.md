@@ -29,7 +29,9 @@ The build embeds the same logo in a self-contained SVG favicon, preserving the s
 
 ## Consultation form
 
-The form validates input, offers a review screen, and calls the request API only after explicit submission. Copy and text-file export are available before submission. Input is not written to browser storage or a URL. Native submission is disabled without JavaScript.
+The form validates input, offers a review screen, and calls the request API only after explicit submission and a fresh Turnstile response. Copy and text-file export are available before submission. Input is not written to browser storage or a URL. Native submission is disabled without JavaScript.
+
+Turnstile uses the supplied existing widget and loads Cloudflare's official script only at the review step. Tokens are submitted in `cf-turnstile-response` and are excluded from inquiry summaries and exports. The existing API must validate them using Siteverify, including the expected `contact` action and approved frontend hostname. See [the Turnstile integration contract and pending server validation](docs/turnstile.md). No secret has been retrieved, stored or exposed by this project.
 
 The receiving API must implement [the request contract](docs/request-api.md), including cross-origin responses and server-side idempotency. The frontend is ready for that contract; the backend is a separate deployment. A successful local test does not verify the production receiver.
 

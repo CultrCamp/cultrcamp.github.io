@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const pages = ['index.html', 'services/development/index.html', 'services/ai-agents/index.html', 'services/integration/index.html', 'process/index.html', 'contact/index.html'];
+const pages = ['index.html', 'services/development/index.html', 'services/ai-agents/index.html', 'services/integration/index.html', 'process/index.html', 'contact/index.html', 'portfolio/index.html'];
 
 test('every generated page has crawlable content, a unique title and one main heading', async () => {
   const titles = new Set();

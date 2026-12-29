@@ -39,18 +39,22 @@ export function inquirySummary(inquiry) {
   ].join('\n');
 }
 
-export async function sendInquiry(inquiry, requestId, { fetchImpl = globalThis.fetch, timeoutMs = 15000 } = {}) {
+export async function sendInquiry(inquiry, requestId, { turnstileToken, fetchImpl = globalThis.fetch, timeoutMs = 15000 } = {}) {
   validateInquiry(inquiry);
+  if (typeof turnstileToken !== 'string' || !turnstileToken.trim() || turnstileToken.length > 2048) {
+    throw new Error('자동 입력 방지 확인을 완료한 뒤 전송해 주세요.');
+  }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetchImpl(ENDPOINT, {
       method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ ...inquiry, requestId }),
+      body: JSON.stringify({ ...inquiry, requestId, 'cf-turnstile-response': turnstileToken }),
       signal: controller.signal,
     });
     if (!response.ok) {
+      if (response.status === 403) throw new Error('자동 입력 방지 확인을 통과하지 못했습니다. 다시 확인한 뒤 전송해 주세요.');
       if (response.status === 429) throw new Error('요청이 많아 잠시 접수할 수 없습니다. 잠시 후 다시 시도해 주세요.');
       throw new Error('상담 요청을 접수하지 못했습니다. 입력 내용은 유지됩니다. 잠시 후 다시 시도해 주세요.');
     }
