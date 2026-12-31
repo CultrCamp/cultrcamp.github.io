@@ -1,8 +1,8 @@
 [
     {
-        "thumbnail": "/assets/images/project-01.svg",
+        "thumbnail": "/assets/images/project-02.svg",
         "name": "Inquery-Router",
-        "summary": "이 사이트의 문의 라우터로, 문의를 수집하고 관리, 발전시키는 기능을 제공합니다.",
+        "summary": "고객문의 라우터로, 프로젝트 개발 문의를 수집하고 관리, 발전시키는 기능을 제공합니다.",
         "period": {
             "start": "2026-12",
             "end": null,
