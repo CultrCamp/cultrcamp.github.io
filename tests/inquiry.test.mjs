@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ENDPOINT, makeInquiry, validateInquiry, inquirySummary, sendInquiry } from '../assets/js/inquiry.mjs';
+import { ENDPOINT, makeInquiry, validateInquiry, inquirySummary, inquiryRecipient, inquiryMailto, sendInquiry } from '../assets/js/inquiry.mjs';
 
 const values = () => ({ service: 'ai-agents', project: ' Example project ', email: ' requester@example.com ', message: ' Review support inquiries. ', systems: 'HTTP API', budget: 'undecided', timeline: 'flexible', privacyConsent: 'on' });
 const payload = () => makeInquiry(values());
@@ -31,6 +31,26 @@ test('summary uses readable service labels without converting user text to marku
   assert.match(summary, /AI 에이전트·업무 자동화/);
   assert.match(summary, /<script>example<\/script>/);
   assert.doesNotMatch(summary, /undefined/);
+});
+
+test('assembles the recipient address from separate parts', () => {
+  assert.equal(inquiryRecipient(), ['contact', ['cultr', 'camp'].join('.')].join('@'));
+});
+
+test('builds a mailto URL with an encoded subject and CRLF body', () => {
+  const inquiry = makeInquiry({ ...values(), message: '첫 줄\n둘째 줄 & details' });
+  const url = inquiryMailto(inquiry);
+  assert.match(url, /^mailto:/);
+  const [address, query] = url.slice('mailto:'.length).split('?');
+  assert.equal(address, inquiryRecipient());
+  const params = new URLSearchParams(query);
+  assert.equal(params.get('subject'), '프로젝트 상담 요청: Example project');
+  assert.equal(params.get('body'), inquirySummary(inquiry).replace(/\n/g, '\r\n'));
+  assert.equal(url.includes(' '), false);
+});
+
+test('mailto creation refuses invalid inquiries', () => {
+  assert.throws(() => inquiryMailto({ ...payload(), privacyConsent: false }));
 });
 
 test('sends a JSON POST only to the configured endpoint and requires a receipt', async () => {

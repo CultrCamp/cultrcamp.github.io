@@ -41,6 +41,20 @@ test('all local links, fragments, scripts and styles resolve', async () => {
   }
 });
 
+test('contact page ships no complete email address and uses the mailto flow', async () => {
+  const files = ['contact/index.html', 'assets/js/site.js', 'assets/js/inquiry.mjs'];
+  const emailPattern = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
+  for (const file of files) {
+    const text = await readFile(path.join(root, file), 'utf8');
+    assert.equal(text.match(emailPattern), null, `${file} must not contain a complete email address`);
+  }
+  const html = await readFile(path.join(root, 'contact/index.html'), 'utf8');
+  assert.doesNotMatch(html, /turnstile/i);
+  const script = await readFile(path.join(root, 'assets/js/site.js'), 'utf8');
+  assert.doesNotMatch(script, /turnstile\.mjs|sendInquiry/);
+  assert.match(script, /inquiryMailto\(inquiry\)/);
+});
+
 test('consultation cannot submit a native GET or expose data in query parameters', async () => {
   const html = await readFile(path.join(root, 'contact/index.html'), 'utf8');
   assert.match(html, /<form id="inquiry-form" method="post" action="\.\/">/);

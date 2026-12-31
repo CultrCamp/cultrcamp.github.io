@@ -1370,7 +1370,9 @@ input:hover,select:hover,textarea:hover {
   width:100%;
   height:auto;
   aspect-ratio:8/5;
-  object-fit:cover
+  object-fit:contain;
+  object-position:center;
+  background:var(--wash)
 }
 .project-card>.project-thumbnail {
   border-radius:13px 13px 0 0
@@ -1504,18 +1506,79 @@ input:hover,select:hover,textarea:hover {
 .project-description {
   margin-top:32px;
   padding-top:28px;
-  border-top:1px solid var(--line)
-}
-.project-description h3 {
-  font-size:19px;
-  margin-bottom:18px
-}
-.project-description p {
+  border-top:1px solid var(--line);
   font-size:14px;
   line-height:1.9
 }
-.project-description p+p {
+.project-description>* {
+  margin:0
+}
+.project-description>*+* {
   margin-top:16px
+}
+.project-description h3 {
+  font-size:19px;
+  margin-top:28px
+}
+.project-description h4 {
+  font-size:16px;
+  margin-top:24px
+}
+.project-description h5,.project-description h6 {
+  font-size:14px;
+  margin-top:20px
+}
+.project-description>:first-child {
+  margin-top:0
+}
+.project-description ul,.project-description ol {
+  padding-left:22px
+}
+.project-description li+li {
+  margin-top:6px
+}
+.project-description li::marker {
+  color:var(--brand)
+}
+.project-description a {
+  color:var(--brand);
+  text-decoration:underline;
+  text-underline-offset:2px
+}
+.project-description code {
+  padding:2px 6px;
+  border-radius:4px;
+  background:var(--wash);
+  font-size:13px
+}
+.project-description pre {
+  padding:18px;
+  overflow-x:auto;
+  border-radius:8px;
+  background:var(--panel);
+  color:var(--wash);
+  font-size:13px;
+  line-height:1.7
+}
+.project-description pre code {
+  padding:0;
+  background:transparent;
+  color:inherit
+}
+.project-description blockquote {
+  padding-left:16px;
+  border-left:3px solid var(--brand);
+  color:var(--muted)
+}
+.project-description hr {
+  border:0;
+  border-top:1px solid var(--line)
+}
+.project-description img {
+  display:block;
+  max-width:100%;
+  height:auto;
+  border-radius:8px
 }
 @media(max-width:640px) {
   .portfolio-grid {

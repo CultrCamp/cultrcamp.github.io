@@ -39,6 +39,20 @@ export function inquirySummary(inquiry) {
   ].join('\n');
 }
 
+const RECIPIENT_PARTS = Object.freeze(['contact', 'cultr', 'camp']);
+
+export function inquiryRecipient() {
+  const [local, ...domain] = RECIPIENT_PARTS;
+  return `${local}@${domain.join('.')}`;
+}
+
+export function inquiryMailto(inquiry) {
+  validateInquiry(inquiry);
+  const subject = `프로젝트 상담 요청: ${inquiry.project}`;
+  const body = inquirySummary(inquiry).replace(/\r?\n/g, '\r\n');
+  return `mailto:${inquiryRecipient()}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
 export async function sendInquiry(inquiry, requestId, { turnstileToken, fetchImpl = globalThis.fetch, timeoutMs = 15000 } = {}) {
   validateInquiry(inquiry);
   if (typeof turnstileToken !== 'string' || !turnstileToken.trim() || turnstileToken.length > 2048) {
