@@ -2,6 +2,7 @@
     {
         "thumbnail": "/assets/images/project-02.svg",
         "name": "Inquery-Router",
+        "url": null,
         "summary": "고객문의 라우터로, 프로젝트 개발 문의를 수집하고 관리, 발전시키는 기능을 제공합니다.",
         "period": {
             "start": "2026-12",
@@ -14,6 +15,7 @@
     {
         "thumbnail": "/assets/images/pda-logo-light.svg",
         "name": "PDA (Personal Digital Affection)",
+        "url": "https://github.com/CultrCamp/PDA",
         "summary": "Live2D 아바타와 지속적인 인격·기억을 갖춘 자체 호스팅 단일 사용자 AI 컴패니언으로, 하나의 캐릭터를 모든 기기에 동기화하며 대화·음성·기억·도구를 서버 중심으로 통합합니다.",
         "period": {
             "start": "2026-12",
