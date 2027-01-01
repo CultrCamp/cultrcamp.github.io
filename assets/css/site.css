@@ -1436,6 +1436,11 @@ input:hover,select:hover,textarea:hover {
   margin:0;
   overflow-wrap:anywhere
 }
+.project-meta a {
+  color:var(--brand);
+  text-decoration:underline;
+  text-underline-offset:2px
+}
 .project-card-link {
   display:flex;
   justify-content:space-between;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { formatClient, formatPeriod, normalizeProjects } from '../assets/js/portfolio.js';
+import { formatClient, formatPeriod, formatUrl, normalizeProjects } from '../assets/js/portfolio.js';
 
 test('formats project period and client values', () => {
   assert.equal(formatPeriod({ start: null, end: null, status: 'unknown' }), '미정');
@@ -34,6 +34,7 @@ test('normalizes projects from JSON with fallbacks', () => {
     name: '프로젝트 A',
     summary: '요약',
     thumbnail: '/assets/images.svg',
+    url: '',
     period: '미정',
     client: '미정',
     description: '## 개요\n\n본문',
@@ -41,6 +42,21 @@ test('normalizes projects from JSON with fallbacks', () => {
   assert.equal(projects[1].id, 'project-2');
   assert.equal(projects[1].name, '프로젝트');
   assert.throws(() => normalizeProjects({}), /배열/);
+});
+
+test('normalizes project links and drops unsupported URLs', () => {
+  const [linked, unlinked, unsafe, relative] = normalizeProjects([
+    { url: 'https://github.com/CultrCamp/PDA' },
+    { url: null },
+    { url: 'javascript:alert(1)' },
+    { url: '/portfolio/' },
+  ]);
+  assert.equal(linked.url, 'https://github.com/CultrCamp/PDA');
+  assert.equal(unlinked.url, '');
+  assert.equal(unsafe.url, '');
+  assert.equal(relative.url, '');
+  assert.equal(formatUrl('  '), '');
+  assert.equal(formatUrl('http://example.com'), 'http://example.com/');
 });
 
 test('portfolio page is a data-driven shell', async () => {

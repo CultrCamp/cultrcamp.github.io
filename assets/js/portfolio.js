@@ -39,6 +39,17 @@ export function formatClient(client) {
   return text(client) || UNKNOWN;
 }
 
+export function formatUrl(value) {
+  const raw = text(value);
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
 export function normalizeProjects(data) {
   if (!Array.isArray(data)) throw new Error('프로젝트 데이터는 배열이어야 합니다.');
   return data.map((entry, index) => {
@@ -49,6 +60,7 @@ export function normalizeProjects(data) {
       name: text(project.name) || '프로젝트',
       summary: text(project.summary),
       thumbnail: text(project.thumbnail),
+      url: formatUrl(project.url),
       period: formatPeriod(project.period),
       client: formatClient(project.client),
       description: typeof project.description === 'string' ? project.description : '',
@@ -97,11 +109,23 @@ function createThumbnail(project) {
   return img;
 }
 
-function createMeta(project) {
+function createMeta(project, { showUrl = false } = {}) {
   const list = element('dl', 'project-meta');
   for (const [label, value] of [['진행 기간', project.period], ['발주사', project.client]]) {
     const row = document.createElement('div');
     row.append(element('dt', '', label), element('dd', '', value));
+    list.append(row);
+  }
+  if (showUrl && project.url) {
+    const row = document.createElement('div');
+    const link = element('a', '', project.url);
+    link.href = project.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.append(icon(' ↗'));
+    const value = document.createElement('dd');
+    value.append(link);
+    row.append(element('dt', '', '링크'), value);
     list.append(row);
   }
   return list;
@@ -153,7 +177,7 @@ function createDialog(project) {
   body.append(element('p', 'eyebrow', `PROJECT / ${project.number}`));
   const title = element('h2', '', project.name);
   title.id = `${project.id}-title`;
-  body.append(title, createMeta(project));
+  body.append(title, createMeta(project, { showUrl: true }));
 
   const descriptionHtml = renderMarkdown(project.description);
   if (descriptionHtml) {

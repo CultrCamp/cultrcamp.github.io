@@ -16,7 +16,7 @@ Open the local preview address printed by the server. Run `npm test` for request
 ## Editing and deployment
 
 - Edit page content and shared navigation in `scripts/build.mjs`, then run `npm run build`.
-- Edit portfolio projects in `assets/portpolio.json`. The page loads the file in the browser, and each project's `description` is rendered as Markdown (headings, lists, emphasis, links, images, code and quotes; raw HTML is escaped).
+- Edit portfolio projects in `assets/portpolio.json`. The page loads the file in the browser, and each project's `description` is rendered as Markdown (headings, lists, emphasis, links, images, code and quotes; raw HTML is escaped). A project's `url` (http/https only, otherwise ignored) is shown as a link in the project detail dialog.
 - Edit styles in `assets/css/site.css`, and browser behavior in `assets/js/site.js`.
 - Commit the generated HTML alongside the source so static hosting can serve it without a build step.
 - Existing deployment, domain and advertising files remain in place. No remote font, analytics or AI service is loaded by the new pages.
